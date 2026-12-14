@@ -42,6 +42,39 @@ python working_https_proxy.py
 python simple_status.py
 ```
 
+## 🐳 Docker
+
+Build and run without installing anything on the host:
+
+```bash
+docker build -t proxyserverhttps:latest .
+docker run --rm -p 8080:8080 proxyserverhttps:latest
+```
+
+Or with Compose (includes healthcheck, restart policy and a log volume):
+
+```bash
+docker compose up -d --build
+docker compose logs -f
+```
+
+The image is a single stage on `python:3.12-slim`, runs as the unprivileged
+`proxy` user (uid 10001), and needs no `pip install` — the server is pure
+standard library.
+
+Configuration is via environment, so the same image works everywhere:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PROXY_PORT` | `8080` | Listen port inside the container |
+| `PROXY_REQUEST_DELAY` | `0` | Seconds to sleep before each upstream request |
+| `PROXY_TIMEOUT` | `30` | Timeout for direct requests |
+| `PROXY_CONNECT_TIMEOUT` | `5` | Timeout for the proxy-first attempt |
+| `PROXY_FETCH_LIST` | `0` in the image | `1` pulls a free-proxy list at startup |
+| `PROXY_LOG` | `/var/log/proxy/working_https_proxy.log` | Logfile path |
+
+`.env` is excluded via `.dockerignore` and never lands in the image.
+
 ## 🌐 Usage
 
 ### Basic Usage

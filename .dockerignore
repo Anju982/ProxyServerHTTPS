@@ -1,0 +1,30 @@
+# Version control and local state
+.git
+.gitignore
+.github
+
+# Secrets - never bake into an image
+.env
+
+# Runtime artefacts
+__pycache__/
+*.py[cod]
+*.log
+working_https_proxy.log
+
+# Docs and dev-only files (not needed at runtime)
+README.md
+GITHUB_DESCRIPTION.md
+HTTPS_GUIDE.md
+LICENSE
+.pr-body.md
+
+# Tests and helper scripts
+test_https_proxy.py
+quick_https_test.py
+simple_status.py
+
+# Container files themselves
+Dockerfile
+docker-compose.yml
+.dockerignore
