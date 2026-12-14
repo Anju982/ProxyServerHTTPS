@@ -12,6 +12,20 @@ import urllib.request
 import urllib.error
 import time
 import json
+import socket
+import sys
+
+
+def proxy_port_open(port: int = 8080, host: str = "localhost") -> bool:
+    """True when something is accepting connections on the proxy port."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(1.0)
+        try:
+            sock.connect((host, port))
+            return True
+        except OSError:
+            return False
+
 
 def test_https_proxy():
     """Test HTTPS requests through the proxy server"""
@@ -187,11 +201,16 @@ def show_usage_guide():
 
 if __name__ == "__main__":
     print("🚀 HTTPS Proxy Server Test Suite")
-    print("Make sure your proxy server is running on port 8080!")
-    print("Start it with: python https_proxy_server.py")
-    
-    input("\nPress Enter to start tests...")
-    
+
+    if not proxy_port_open():
+        print("❌ Nothing is listening on port 8080 - start the proxy first:")
+        print("   python working_https_proxy.py")
+        sys.exit(1)
+
+    # Only pause for a human; piped/CI runs must not block on stdin.
+    if sys.stdin.isatty() and "--yes" not in sys.argv:
+        input("\nPress Enter to start tests...")
+
     test_https_proxy()
     test_https_vs_http()
     show_usage_guide()
