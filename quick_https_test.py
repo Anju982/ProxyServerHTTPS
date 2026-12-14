@@ -10,7 +10,21 @@ Licensed under the MIT License. See LICENSE file for details.
 
 import urllib.request
 import urllib.error
+import socket
+import sys
 import time
+
+
+def proxy_port_open(port: int = 8080, host: str = "localhost") -> bool:
+    """True when something is accepting connections on the proxy port."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(1.0)
+        try:
+            sock.connect((host, port))
+            return True
+        except OSError:
+            return False
+
 
 def test_url(url, description):
     """Test a single URL through the proxy"""
@@ -49,6 +63,11 @@ def main():
     """Run all tests"""
     print("🚀 Quick HTTPS Proxy Test Suite")
     print("=" * 50)
+
+    if not proxy_port_open():
+        print("❌ Nothing is listening on port 8080 - start the proxy first:")
+        print("   python working_https_proxy.py")
+        return 1
     
     tests = [
         ("https://httpbin.org/ip", "HTTPS IP Check"),
@@ -72,10 +91,13 @@ def main():
     
     if passed == total:
         print("   🎉 All tests passed! HTTPS proxy is working perfectly!")
+        return 0
     elif passed > 0:
         print("   🔶 Some tests passed. Check failing tests above.")
+        return 1
     else:
         print("   ❌ All tests failed. Check if proxy server is running.")
+        return 1
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
