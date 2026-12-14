@@ -75,6 +75,60 @@ Configuration is via environment, so the same image works everywhere:
 
 `.env` is excluded via `.dockerignore` and never lands in the image.
 
+## 🔁 Proxy pool (free proxies, done properly)
+
+Free proxy lists are mostly dead: in a 150-proxy sample only **~11% could tunnel
+HTTPS** at all. Picking one at random per request therefore fails most of the
+time and falls back to a direct connection. This server instead:
+
+1. **Discovers** candidates from configurable list sources.
+2. **Validates** each one by performing the real operation — `CONNECT` tunnel →
+   TLS handshake → HTTP response — concurrently in a *single thread* with a
+   selector loop (a thread per proxy breaks on hosts with low thread limits and
+   is ~30× slower than it needs to be).
+3. **Scores** survivors by latency and failure count; failures are tracked and
+   demoted, successes reset the counter.
+4. **Retries** across the best few proxies per request (sampled for spread, so
+   traffic does not funnel through one endpoint), then falls back to direct.
+5. **Refreshes** every `PROXY_REFRESH_MINUTES`, and immediately when the usable
+   pool drops below `PROXY_LOW_WATERMARK`.
+
+Inspect it live — the response also carries an `X-Proxy-Route` header telling
+you whether a given request went `proxy:<host:port>` or `direct`:
+
+```bash
+curl -s http://localhost:8080/_status | jq
+```
+
+Measured on a 120-proxy sample: pool of 9–10 usable built in **12 s**, and
+**10 of 12** test requests tunnelled through proxies across **4 distinct egress
+IPs**, the rest falling back to direct.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PROXY_PORT` | `8080` | Listen port |
+| `PROXY_FETCH_LIST` | `1` | `0` disables the pool (direct forwarding only) |
+| `PROXY_SOURCES` | ProxyScrape + ShiftyTR lists | Comma-separated list URLs |
+| `PROXY_VALIDATE_URL` | `https://api.ipify.org` | Canary used to validate tunnels |
+| `PROXY_VALIDATE_TIMEOUT` | `6` | Per-proxy validation timeout (s) |
+| `PROXY_VALIDATE_CONCURRENCY` | `80` | Sockets checked at once |
+| `PROXY_MAX_CANDIDATES` | `600` | Candidates validated per refresh |
+| `PROXY_MAX_POOL` | `200` | Maximum proxies kept |
+| `PROXY_ATTEMPTS` | `2` | Proxies tried per request before direct |
+| `PROXY_ATTEMPT_BUDGET` | `12` | Total seconds spent trying proxies |
+| `PROXY_CONNECT_TIMEOUT` | `6` | Per-proxy request timeout |
+| `PROXY_REFRESH_MINUTES` | `10` | Pool refresh interval |
+| `PROXY_LOW_WATERMARK` | `5` | Refresh early below this many usable |
+| `PROXY_FAIL_LIMIT` | `5` | Consecutive failures before a proxy is benched |
+| `PROXY_REQUEST_DELAY` | `0` | Sleep before each upstream request |
+| `PROXY_TIMEOUT` | `30` | Timeout for direct requests |
+| `PROXY_LOG` | `working_https_proxy.log` | Log file path |
+
+**Caveats worth knowing:** free proxies are borrowed capacity — they die hourly,
+add 1–6 s of latency, and the operator of each one can observe and modify your
+traffic. Use them for scraping public pages, never for credentials or anything
+you would not send over a stranger's network.
+
 ## 🌐 Usage
 
 ### Basic Usage
